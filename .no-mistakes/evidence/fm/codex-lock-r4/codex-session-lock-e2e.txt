@@ -1,0 +1,49 @@
+
+[1m# 1. Codex session A holds its thread-writer flock (as codex-cli does for the active writer)[0m
+flock held on /tmp/tmp.We2QSLv4w7/codex-state-A/thread-writer-locks/thread-9f3a2b.lock
+
+[1m# 2. fm-lock.sh: Codex session A acquires the per-home lock despite hidden ancestry[0m
+$ CODEX_HOME='/tmp/tmp.We2QSLv4w7/codex-state-A' CODEX_THREAD_ID=thread-9f3a2b FM_HOME='/tmp/tmp.We2QSLv4w7/fm-home' '/home/chopp/.no-mistakes/worktrees/5b66d61025b2/01M1F8J5NJQFS14DRAM3Y8YAT1/bin/fm-lock.sh'
+lock acquired: session codex:thread-9f3a2b:/tmp/tmp.We2QSLv4w7/codex-state-A
+(exit 0)
+
+[1m# 3. The persisted identity binds BOTH the thread id and the resolved Codex state root[0m
+$ cat '/tmp/tmp.We2QSLv4w7/fm-home/state/.lock'
+codex:thread-9f3a2b:/tmp/tmp.We2QSLv4w7/codex-state-A
+(exit 0)
+
+[1m# 4. fm-lock.sh status: the recorded identity reads as a live session[0m
+$ CODEX_HOME='/tmp/tmp.We2QSLv4w7/codex-state-A' CODEX_THREAD_ID=thread-9f3a2b FM_HOME='/tmp/tmp.We2QSLv4w7/fm-home' '/home/chopp/.no-mistakes/worktrees/5b66d61025b2/01M1F8J5NJQFS14DRAM3Y8YAT1/bin/fm-lock.sh' status
+lock: held by live session codex:thread-9f3a2b:/tmp/tmp.We2QSLv4w7/codex-state-A
+(exit 0)
+
+[1m# 5. fm-harness.sh: the verified writer flock identifies the harness as codex with ancestry hidden[0m
+$ CODEX_HOME='/tmp/tmp.We2QSLv4w7/codex-state-A' CODEX_THREAD_ID=thread-9f3a2b FM_CONFIG_OVERRIDE='/tmp/tmp.We2QSLv4w7/none' '/home/chopp/.no-mistakes/worktrees/5b66d61025b2/01M1F8J5NJQFS14DRAM3Y8YAT1/bin/fm-harness.sh'
+codex
+(exit 0)
+
+[1m# 6. A DIFFERENT Codex root, SAME thread id, also holding its own flock -> distinct identity, no collision[0m
+flock held on /tmp/tmp.We2QSLv4w7/codex-state-B/thread-writer-locks/thread-9f3a2b.lock
+$ CODEX_HOME='/tmp/tmp.We2QSLv4w7/codex-state-B' CODEX_THREAD_ID=thread-9f3a2b FM_HOME='/tmp/tmp.We2QSLv4w7/other-home' bash -c '. "/home/chopp/.no-mistakes/worktrees/5b66d61025b2/01M1F8J5NJQFS14DRAM3Y8YAT1/bin/fm-session-lock-lib.sh"; fm_session_identity'
+codex:thread-9f3a2b:/tmp/tmp.We2QSLv4w7/codex-state-B
+(exit 0)
+
+[1m# 7. Session B under root B is REFUSED the home lock that session A (root A) holds[0m
+$ CODEX_HOME='/tmp/tmp.We2QSLv4w7/codex-state-B' CODEX_THREAD_ID=thread-9f3a2b FM_HOME='/tmp/tmp.We2QSLv4w7/fm-home' '/home/chopp/.no-mistakes/worktrees/5b66d61025b2/01M1F8J5NJQFS14DRAM3Y8YAT1/bin/fm-lock.sh'
+error: another live firstmate session holds the lock (session codex:thread-9f3a2b:/tmp/tmp.We2QSLv4w7/codex-state-A); operate read-only until resolved
+(exit 1)
+
+[1m# 8. Liveness of A's recorded identity uses A's BOUND root, even when checked from root B's environment[0m
+$ CODEX_HOME='/tmp/tmp.We2QSLv4w7/codex-state-B' CODEX_THREAD_ID=thread-9f3a2b bash -c '. "/home/chopp/.no-mistakes/worktrees/5b66d61025b2/01M1F8J5NJQFS14DRAM3Y8YAT1/bin/fm-session-lock-lib.sh"; fm_session_identity_alive "$(cat "/tmp/tmp.We2QSLv4w7/fm-home/state/.lock")" && echo LIVE || echo STALE'
+LIVE
+(exit 0)
+
+[1m# 9. Release A's writer flock -> A's recorded identity now reads stale, lock is reclaimable[0m
+$ CODEX_HOME='/tmp/tmp.We2QSLv4w7/codex-state-A' CODEX_THREAD_ID=thread-9f3a2b FM_HOME='/tmp/tmp.We2QSLv4w7/fm-home' '/home/chopp/.no-mistakes/worktrees/5b66d61025b2/01M1F8J5NJQFS14DRAM3Y8YAT1/bin/fm-lock.sh' status
+lock: stale (session codex:thread-9f3a2b:/tmp/tmp.We2QSLv4w7/codex-state-A writer lock is free)
+(exit 0)
+
+[1m# 10. Non-Codex ancestry path is untouched: a plain numeric harness pid identity still works[0m
+$ FM_HOME='/tmp/tmp.We2QSLv4w7/claude-home' FM_FAKE_HARNESS_PID=1686478 bash -c 'mkdir -p "/tmp/tmp.We2QSLv4w7/claude-home/state"; . "/home/chopp/.no-mistakes/worktrees/5b66d61025b2/01M1F8J5NJQFS14DRAM3Y8YAT1/bin/fm-session-lock-lib.sh"; fm_session_identity'
+1686767
+(exit 0)
