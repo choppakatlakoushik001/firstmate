@@ -1,0 +1,11 @@
+ok - an old idle live pane is superseded, stays alive, and its mutation guards refuse
+ok - worker and secondmate contexts cannot take over a live primary
+ok - a live Codex writer identity and a live PID holder use the same takeover path
+ok - a verified Codex successor publishes its bound thread identity
+ok - racing starts leave one verified owner and refuse the displaced contender
+ok - genuine lock refusal remains read-only
+ok - a holder's own supervision branch actor is exempt from the displaced refusal and nothing broader is
+
+real	0m6.593s
+user	0m4.660s
+sys	0m2.597s
