@@ -1,0 +1,21 @@
+# restore allowlist example
+#
+# Syntax & Rules:
+# - One relative path or glob pattern per line, evaluated relative to --home.
+# - Lines starting with '#' and blank lines are ignored.
+# - Absolute paths (starting with '/') and directory traversal ('..') are strictly refused.
+# - Symlinks that point outside --home are strictly refused.
+# - A file is gathered ONLY if it matches an explicit allowlist entry.
+# - Always excluded: secrets and credentials, .env and auth files, personal data,
+#   model weights, raw logs and transcripts, firstmate data/ and state/ directories,
+#   and Claude memory files.
+#
+# Placeholder entries for local tools documentation and charters:
+local-llm/selfimprove/CHARTER.md
+local-llm/selfimprove/README.md
+local-llm/leakscan/README.md
+local-llm/guard/CHARTER.md
+local-llm/cleaner/README.md
+
+# Example non-secret configuration templates or guides:
+# local-llm/config/*.example
