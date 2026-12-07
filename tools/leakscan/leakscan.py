@@ -157,6 +157,44 @@ CREDENTIAL_ASSIGN_RE = re.compile(
 DOTENV_ASSIGN_RE = re.compile(r"^(?:export\s+)?([A-Z0-9_]{3,})=([^\s].*)$")
 ENV_STYLE_SUFFIXES = (".env", ".ini", ".cfg", ".conf", ".properties")
 
+# Bind exceptions to a single assigned value, never to the whole line.
+METADATA_ASSIGN_RE = re.compile(
+    r'''(?<![\w-])['"]?(?P<key>[A-Za-z_][\w-]*)['"]?\s*[:=]\s*'''
+    r'''(?:"(?P<double>[^"\n]*)"|'(?P<single>[^'\n]*)'|(?P<bare>[\w-]+)(?![\w./+=-]))'''
+)
+INTERNAL_ID_KEYS = {
+    "id", "taskid", "recordid", "requestid", "traceid", "correlationid",
+    "jobid", "runid", "eventid", "buildid", "artifactid",
+}
+HASH_KEYS = {"commit", "revision", "hash", "digest", "checksum", "md5", "sha1", "sha256", "sha512"}
+
+
+def metadata_value_spans(line: str) -> list[tuple[int, int]]:
+    """Locate explicitly labelled internal ids and hex checksums."""
+    spans = []
+    for m in METADATA_ASSIGN_RE.finditer(line):
+        key = m.group("key").lower().replace("_", "").replace("-", "")
+        group = next(g for g in ("double", "single", "bare") if m.group(g) is not None)
+        value = m.group(group)
+        if key in INTERNAL_ID_KEYS and re.fullmatch(r"[A-Za-z0-9_-]{10,}", value):
+            # A complete formatted phone remains suspicious even in an id field.
+            if not value.isdigit() and RULES["phone-number"]["regex"][0].fullmatch(value):
+                continue
+            spans.append(m.span(group))
+        elif (key in HASH_KEYS and len(value) in (32, 40, 64, 128)
+              and re.fullmatch(r"[0-9a-fA-F]+", value)):
+            spans.append(m.span(group))
+    return spans
+
+
+def is_metadata_token(line: str, token: str, spans: list[tuple[int, int]]) -> bool:
+    """Exempt a token only when every occurrence belongs to metadata."""
+    matches = list(re.finditer(re.escape(token), line))
+    return bool(matches) and all(
+        any(start <= m.start() and m.end() <= end for start, end in spans)
+        for m in matches
+    )
+
 
 def is_env_style_file(path: str) -> bool:
     """Check if file is an environment or configuration file."""
@@ -405,12 +443,17 @@ def scan_line(
     """Scan a single line of text across all detection rules."""
     findings: list[Finding] = []
     matched_spans: set[str] = set()
+    metadata_spans = metadata_value_spans(line)
 
     # 1. Specific regex rules
     for rule_name, rule_def in RULES.items():
         for pattern in rule_def["regex"]:
             for m in pattern.finditer(line):
                 matched_text = m.group(0)
+                if rule_name == "phone-number" and any(
+                    start <= m.start() and m.end() <= end for start, end in metadata_spans
+                ):
+                    continue
                 if rule_name == "phone-number" and matched_text.isdigit():
                     continue  # bare digit runs are timestamps or ids; real numbers carry separators or +
                 findings.append(
@@ -442,6 +485,8 @@ def scan_line(
 
     # 3. Dotenv long values
     for val in scan_dotenv_long_value(line, path):
+        if not is_env_style_file(path) and is_metadata_token(line, val, metadata_spans):
+            continue
         if not any(val in span or span in val for span in matched_spans):
             findings.append(
                 Finding(
@@ -460,6 +505,8 @@ def scan_line(
         candidate_tokens = extract_candidate_tokens(line)
         for token in candidate_tokens:
             if is_hex_git_hash(token):
+                continue
+            if is_metadata_token(line, token, metadata_spans):
                 continue
             # Skip if token is part of an already matched rule
             if any(token in span or span in token for span in matched_spans):

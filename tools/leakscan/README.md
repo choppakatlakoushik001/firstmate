@@ -2,6 +2,13 @@
 
 Local-only scanner that catches secrets and personal data in worker changes and outbound commands before they land or leave. See CHARTER.md.
 
+Precision rules recognize explicitly assigned internal IDs (such as `task_id` and
+`recordId`) and labelled hex checksums. These exceptions apply only to the assigned
+value, so nearby phone numbers and secrets are still checked. Complete formatted
+phone values remain suspicious even under an ID key. Specific secret signatures,
+credential assignments, private personal patterns, and `.env` long-value checks
+remain active. Unlabelled random tokens retain the existing entropy threshold.
+
 ## Usage
 
 ```bash
