@@ -1,3 +1,9 @@
 # Allowlist for synthetic test fixtures
 * fixtures_fake.py Synthetic fake secrets used exclusively as test fixtures
 * test_leakscan.py Synthetic fake test assertions and unit tests
+# Made-up tokens and sequential hex that prove the entropy rule still fires
+high-entropy-token test_precision.py Synthetic tokens in precision regression tests
+# Fictional 555-01xx numbers used as detection cases
+phone-number test_precision.py Fictional 555 numbers in precision regression tests
+# Invented values on credential-shaped test lines
+credential-assignment test_precision.py Synthetic assignments in precision regression tests
